@@ -1,0 +1,23 @@
+### These are file/directory modification watches, not command execution logging.
+
+## User and group modifications
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+
+## Sudo configuration
+-w /etc/sudoers -p wa -k sudo_changes
+-w /etc/sudoers.d/ -p wa -k sudo_changes
+
+## SSH server configuration
+-w /etc/ssh/sshd_config -p wa -k ssh_changes
+-w /etc/ssh/sshd_config.d/ -p wa -k ssh_changes
+
+## Scheduled task configuration
+-w /etc/crontab -p wa -k cron_changes
+-w /etc/cron.d/ -p wa -k cron_changes
+-w /var/spool/cron/crontabs/ -p wa -k cron_changes
+
+## Audit configuration
+-w /etc/audit/ -p wa -k audit_changes
