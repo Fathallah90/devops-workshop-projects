@@ -1,0 +1,28 @@
+global
+    log         127.0.0.1 local2
+    chroot      /var/lib/haproxy
+    maxconn     4000
+    user        haproxy
+    group       haproxy
+
+defaults
+    mode                    tcp
+    log                     global
+    option                  tcplog
+    option                  dontlognull
+
+    timeout connect         10s
+    timeout client          1m
+    timeout server          1m
+
+frontend kubernetes_api_frontend
+    bind *:{{ haproxy_frontend_port }}
+    default_backend {{ haproxy_backend_name }}
+
+backend {{ haproxy_backend_name }}
+    mode tcp
+    balance roundrobin
+    option tcp-check
+{% for node in k8s_control_planes %}
+    server {{ node.name }} {{ node.ip }}:{{ node.port }} check inter 3s fall 3 rise 2
+{% endfor %}

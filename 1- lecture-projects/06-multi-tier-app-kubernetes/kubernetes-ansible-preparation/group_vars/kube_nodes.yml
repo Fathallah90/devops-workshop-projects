@@ -1,0 +1,11 @@
+---
+kubernetes_minor_version: "v1.37"
+
+kubernetes_repository_baseurl: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_minor_version }}/rpm/"
+
+kubernetes_repository_gpgkey: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_minor_version }}/rpm/repodata/repomd.xml.key"
+
+kubernetes_packages:
+  - kubelet
+  - kubeadm
+  - kubectl

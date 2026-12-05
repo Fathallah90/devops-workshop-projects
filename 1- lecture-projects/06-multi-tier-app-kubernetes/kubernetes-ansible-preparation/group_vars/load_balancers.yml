@@ -1,0 +1,27 @@
+---
+lb_interface: enp0s8
+lb_subnet: 192.168.56.0/24
+
+k8s_api_vip: 192.168.56.26
+k8s_api_vip_cidr: 24
+k8s_api_port: 6443
+
+keepalived_router_id: 51
+keepalived_advert_interval: 1
+
+keepalived_primary_ip: 192.168.56.24
+keepalived_backup_ip: 192.168.56.25
+
+haproxy_frontend_port: 6443
+haproxy_backend_name: kubernetes_api
+
+k8s_control_planes:
+  - name: k8s01
+    ip: 192.168.56.18
+    port: 6443
+  - name: k8s02
+    ip: 192.168.56.19
+    port: 6443
+  - name: k8s03
+    ip: 192.168.56.20
+    port: 6443

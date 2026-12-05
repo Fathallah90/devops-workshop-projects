@@ -1,0 +1,222 @@
+---
+- name: Prepare all Kubernetes lab servers
+  hosts: all_nodes
+  become: true
+  gather_facts: true
+
+  vars:
+    expected_distribution: "CentOS"
+    expected_major_version: "9"
+
+    cluster_hosts_block: |
+      192.168.56.18 k8s01
+      192.168.56.19 k8s02
+      192.168.56.20 k8s03
+      192.168.56.21 k8s04
+      192.168.56.22 k8s05
+      192.168.56.23 k8s06
+      192.168.56.24 k8s07
+      192.168.56.25 k8s08
+      192.168.56.26 k8s-api
+
+    common_packages:
+      - chrony
+      - curl
+      - wget
+      - vim-enhanced
+      - bash-completion
+      - iproute
+      - iptables
+      - ipset
+      - ethtool
+      - socat
+      - conntrack-tools
+      - tar
+      - rsync
+      - firewalld
+      - dnf-plugins-core
+
+  pre_tasks:
+    - name: Confirm this is CentOS Stream / CentOS 9
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == expected_distribution
+          - ansible_distribution_major_version == expected_major_version
+        fail_msg: >-
+          This playbook expects CentOS Stream 9. Detected
+          {{ ansible_distribution }} {{ ansible_distribution_version }}.
+        success_msg: "OS check passed: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+  tasks:
+    - name: Install common administration and networking packages
+      ansible.builtin.dnf:
+        name: "{{ common_packages }}"
+        state: present
+        update_cache: true
+
+    - name: Ensure chrony is enabled and running
+      ansible.builtin.service:
+        name: chronyd
+        state: started
+        enabled: true
+
+    - name: Add Kubernetes lab host mappings
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        create: true
+        marker: "# {mark} ANSIBLE MANAGED KUBERNETES LAB HOSTS"
+        block: "{{ cluster_hosts_block }}"
+        backup: true
+
+    - name: Install HAProxy and Keepalived on load balancers
+      ansible.builtin.dnf:
+        name:
+          - haproxy
+          - keepalived
+        state: present
+        update_cache: true
+      when: "'load_balancers' in group_names"
+
+    - name: Configure Kubernetes-specific prerequisites
+      block:
+        - name: Disable active swap immediately
+          ansible.builtin.command: swapoff -a
+          changed_when: false
+
+        - name: Comment swap entries in /etc/fstab for persistence
+          ansible.builtin.replace:
+            path: /etc/fstab
+            regexp: '^(\s*[^#\s]\S*\s+\S+\s+swap\s+.*)$'
+            replace: '# \1'
+            backup: true
+
+        - name: Read current SELinux mode
+          ansible.builtin.command: getenforce
+          register: selinux_mode
+          changed_when: false
+
+        - name: Set SELinux permissive until reboot
+          ansible.builtin.command: setenforce 0
+          when: selinux_mode.stdout == "Enforcing"
+          changed_when: true
+
+        - name: Set SELinux permissive persistently
+          ansible.builtin.lineinfile:
+            path: /etc/selinux/config
+            regexp: '^SELINUX='
+            line: 'SELINUX=permissive'
+            backup: true
+
+        - name: Configure required kernel modules
+          ansible.builtin.copy:
+            dest: /etc/modules-load.d/k8s.conf
+            owner: root
+            group: root
+            mode: "0644"
+            content: |
+              overlay
+              br_netfilter
+
+        - name: Load required kernel modules now
+          ansible.builtin.command: "modprobe {{ item }}"
+          loop:
+            - overlay
+            - br_netfilter
+          changed_when: false
+
+        - name: Configure Kubernetes networking sysctl parameters
+          ansible.builtin.copy:
+            dest: /etc/sysctl.d/99-kubernetes-cri.conf
+            owner: root
+            group: root
+            mode: "0644"
+            content: |
+              net.bridge.bridge-nf-call-iptables = 1
+              net.bridge.bridge-nf-call-ip6tables = 1
+              net.ipv4.ip_forward = 1
+
+        - name: Apply sysctl parameters
+          ansible.builtin.command: sysctl --system
+          changed_when: false
+
+        - name: Add Docker CE repository for containerd packages
+          ansible.builtin.get_url:
+            url: https://download.docker.com/linux/centos/docker-ce.repo
+            dest: /etc/yum.repos.d/docker-ce.repo
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Import Docker repository GPG key
+          ansible.builtin.rpm_key:
+            state: present
+            key: https://download.docker.com/linux/centos/gpg
+
+        - name: Install containerd
+          ansible.builtin.dnf:
+            name: containerd.io
+            state: present
+            update_cache: true
+
+        - name: Generate default containerd configuration
+          ansible.builtin.command: containerd config default
+          register: containerd_default_config
+          changed_when: false
+
+        - name: Configure containerd to use systemd cgroups
+          ansible.builtin.copy:
+            dest: /etc/containerd/config.toml
+            owner: root
+            group: root
+            mode: "0644"
+            content: "{{ containerd_default_config.stdout | regex_replace('SystemdCgroup = false', 'SystemdCgroup = true') }}"
+          notify: Restart containerd
+
+        - name: Enable and start containerd
+          ansible.builtin.service:
+            name: containerd
+            state: started
+            enabled: true
+
+      when: "'kube_nodes' in group_names"
+
+  handlers:
+    - name: Restart containerd
+      ansible.builtin.service:
+        name: containerd
+        state: restarted
+
+- name: Verify prepared Kubernetes nodes
+  hosts: kube_nodes
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Check that swap is disabled
+      ansible.builtin.command: swapon --show --noheadings
+      register: swap_status
+      changed_when: false
+      failed_when: swap_status.stdout | trim | length > 0
+
+    - name: Check containerd service
+      ansible.builtin.command: systemctl is-active containerd
+      register: containerd_status
+      changed_when: false
+      failed_when: containerd_status.stdout | trim != "active"
+
+    - name: Check required kernel modules
+      ansible.builtin.command: "lsmod"
+      register: loaded_modules
+      changed_when: false
+      failed_when: >
+        ('overlay' not in loaded_modules.stdout) or
+        ('br_netfilter' not in loaded_modules.stdout)
+
+    - name: Check IP forwarding
+      ansible.builtin.command: sysctl -n net.ipv4.ip_forward
+      register: ip_forward
+      changed_when: false
+      failed_when: ip_forward.stdout | trim != "1"
+
+    - name: Report node preparation result
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} passed Kubernetes OS prerequisite checks."

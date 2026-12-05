@@ -1,0 +1,45 @@
+global_defs {
+    router_id {{ inventory_hostname | upper }}
+    enable_script_security
+    script_user root
+}
+
+vrrp_script chk_haproxy {
+    script "/usr/local/sbin/check_haproxy.sh"
+    interval 2
+    timeout 2
+    fall 2
+    rise 2
+    weight 0
+    user root
+}
+
+vrrp_instance VI_K8S_API {
+    state {{ keepalived_state }}
+    interface {{ lb_interface }}
+
+    virtual_router_id {{ keepalived_router_id }}
+    priority {{ keepalived_priority }}
+    advert_int {{ keepalived_advert_interval }}
+
+    # Use unicast VRRP between the two load balancers
+    unicast_src_ip {{ ansible_host }}
+
+    unicast_peer {
+{% if inventory_hostname == "k8s07" %}
+        {{ keepalived_backup_ip }}
+{% else %}
+        {{ keepalived_primary_ip }}
+{% endif %}
+    }
+
+    # Authentication is intentionally omitted:
+    # VRRP authentication is not a strong security mechanism.
+    virtual_ipaddress {
+        {{ k8s_api_vip }}/{{ k8s_api_vip_cidr }} dev {{ lb_interface }}
+    }
+
+    track_script {
+        chk_haproxy
+    }
+}

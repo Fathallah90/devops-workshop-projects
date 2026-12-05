@@ -1,0 +1,103 @@
+---
+- name: Configure Kubernetes API load balancers
+  hosts: load_balancers
+  become: true
+  gather_facts: true
+
+  tasks:
+
+    - name: Install HAProxy and Keepalived
+      ansible.builtin.dnf:
+        name:
+          - haproxy
+          - keepalived
+          - firewalld
+        state: present
+
+    - name: Stop and disable firewalld
+      ansible.builtin.systemd:
+        name: firewalld
+        state: stopped
+        enabled: false
+
+    # - name: Allow Kubernetes API traffic
+    #   ansible.builtin.command:
+    #     cmd: firewall-cmd --permanent --add-port=6443/tcp
+    #   changed_when: false
+
+    # - name: Allow VRRP traffic from the private network
+    #   ansible.builtin.command:
+    #     cmd: >-
+    #       firewall-cmd --permanent
+    #       --add-rich-rule='rule family="ipv4"
+    #       source address="192.168.56.0/24"
+    #       protocol value="vrrp" accept'
+    #   changed_when: false
+
+    # - name: Reload firewalld
+    #   ansible.builtin.command:
+    #     cmd: firewall-cmd --reload
+    #   changed_when: false
+
+    - name: Deploy HAProxy configuration
+      ansible.builtin.template:
+        src: ../templates/haproxy.cfg.j2
+        dest: /etc/haproxy/haproxy.cfg
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart HAProxy
+
+    - name: Validate HAProxy configuration
+      ansible.builtin.command:
+        cmd: haproxy -c -f /etc/haproxy/haproxy.cfg
+      changed_when: false
+
+    - name: Deploy HAProxy health check script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/check_haproxy.sh
+        content: |
+          #!/bin/bash
+          /usr/bin/systemctl is-active --quiet haproxy
+        owner: root
+        group: root
+        mode: "0750"
+      notify: Restart Keepalived
+
+    - name: Deploy Keepalived configuration
+      ansible.builtin.template:
+        src: ../templates/keepalived.conf.j2
+        dest: /etc/keepalived/keepalived.conf
+        owner: root
+        group: root
+        mode: "0640"
+      notify: Restart Keepalived
+
+    - name: Validate Keepalived configuration
+      ansible.builtin.command:
+        cmd: keepalived -t -f /etc/keepalived/keepalived.conf
+      changed_when: false
+
+    - name: Enable and start HAProxy
+      ansible.builtin.systemd:
+        name: haproxy
+        state: started
+        enabled: true
+
+    - name: Enable and start Keepalived
+      ansible.builtin.systemd:
+        name: keepalived
+        state: started
+        enabled: true
+
+  handlers:
+
+    - name: Restart HAProxy
+      ansible.builtin.systemd:
+        name: haproxy
+        state: restarted
+
+    - name: Restart Keepalived
+      ansible.builtin.systemd:
+        name: keepalived
+        state: restarted

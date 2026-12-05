@@ -1,0 +1,117 @@
+Vagrant.configure("2") do |config|
+  config.hostmanager.enabled = true
+  config.hostmanager.manage_host = true
+
+  ### K8s Manager Node_01 VM ###
+  config.vm.define "k8s01" do |k8s01|
+    k8s01.vm.box = "Golden_CentOS_Final"
+    k8s01.vm.hostname = "k8s01"
+    k8s01.vm.network "private_network", ip: "192.168.56.18"
+    k8s01.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Manager Node_01"
+      vb.cpus = 2
+    end
+    # K8s Manager Node_01 provisioning
+    #k8s01.vm.provision "shell", path: "./scripts/K8s-Manager-01.sh"
+  end
+
+  ### K8s Manager Node_02 VM ###
+  config.vm.define "k8s02" do |k8s02|
+    k8s02.vm.box = "Golden_CentOS_Final"
+    k8s02.vm.hostname = "k8s02"
+    k8s02.vm.network "private_network", ip: "192.168.56.19"
+    k8s02.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Manager Node_02"
+      vb.cpus = 2
+    end
+    # K8s Manager Node_02 provisioning
+    #k8s02.vm.provision "shell", path: "./scripts/K8s-Manager-02.sh"
+  end
+
+  ### K8s Manager Node_03 VM ###
+  config.vm.define "k8s03" do |k8s03|
+    k8s03.vm.box = "Golden_CentOS_Final"
+    k8s03.vm.hostname = "k8s03"
+    k8s03.vm.network "private_network", ip: "192.168.56.20"
+    k8s03.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Manager Node_03"
+      vb.cpus = 2
+    end
+    # K8s Manager Node_03 provisioning
+    #k8s03.vm.provision "shell", path: "./scripts/K8s-Manager-03.sh"
+  end
+
+  ### K8s Worker Node_01 VM ###
+  config.vm.define "k8s04" do |k8s04|
+    k8s04.vm.box = "Golden_CentOS_Final"
+    k8s04.vm.hostname = "k8s04"
+    k8s04.vm.network "private_network", ip: "192.168.56.21"
+    k8s04.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Worker Node_01"
+      vb.cpus = 2
+    end
+    # K8s Worker Node_01 provisioning
+    #k8s04.vm.provision "shell", path: "./scripts/K8s-Worker-01.sh"
+  end
+
+  ### K8s Worker Node_02 VM ###
+  config.vm.define "k8s05" do |k8s05|
+    k8s05.vm.box = "Golden_CentOS_Final"
+    k8s05.vm.hostname = "k8s05"
+    k8s05.vm.network "private_network", ip: "192.168.56.22"
+    k8s05.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Worker Node_02"
+      vb.cpus = 2
+    end
+    # K8s Worker Node_02 provisioning
+    #k8s05.vm.provision "shell", path: "./scripts/K8s-Worker-02.sh"
+  end
+
+  ### K8s Worker Node_03 VM ###
+  config.vm.define "k8s06" do |k8s06|
+    k8s06.vm.box = "Golden_CentOS_Final"
+    k8s06.vm.hostname = "k8s06"
+    k8s06.vm.network "private_network", ip: "192.168.56.23"
+    k8s06.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Worker Node_03"
+      vb.cpus = 2
+    end
+    # K8s Worker Node_03 provisioning
+    #k8s06.vm.provision "shell", path: "./scripts/K8s-Worker-03.sh"
+  end
+
+### K8s Load Balancer_01 VM ###
+  config.vm.define "k8s07" do |k8s07|
+    k8s07.vm.box = "Golden_CentOS_Final"
+    k8s07.vm.hostname = "k8s07"
+    k8s07.vm.network "private_network", ip: "192.168.56.24"
+    k8s07.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Load Balancer_01"
+      vb.cpus = 2
+    end
+    # K8s Load Balancer_01 provisioning
+    #k8s07.vm.provision "shell", path: "./scripts/K8s-Load-Balancer-01.sh"
+  end
+
+### K8s Load Balancer_02 VM ###
+  config.vm.define "k8s08" do |k8s08|
+    k8s08.vm.box = "Golden_CentOS_Final"
+    k8s08.vm.hostname = "k8s08"
+    k8s08.vm.network "private_network", ip: "192.168.56.25"
+    k8s08.vm.provider "virtualbox" do |vb|
+      vb.memory = "2048"
+      vb.name = "K8s Load Balancer_02"
+      vb.cpus = 2
+    end
+    # K8s Load Balancer_02 provisioning
+    #k8s08.vm.provision "shell", path: "./scripts/K8s-Load-Balancer-02.sh"
+  end
+
+end
