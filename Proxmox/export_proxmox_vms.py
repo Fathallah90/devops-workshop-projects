@@ -20,7 +20,7 @@ def pvesh_get(path):
 
 
 # Get all VMs and containers across the cluster
-resources = pvesh_get("/cluster/resources") 
+resources = pvesh_get("/cluster/resources")
 
 inventory = [
     item for item in resources
