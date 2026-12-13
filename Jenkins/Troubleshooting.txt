@@ -1,0 +1,23 @@
+- ### Size for each Jenkins downloaded plugins before unpacking
+kubectl exec -n jenkins jenkins-0 -c jenkins -- bash -c 'du -h --apparent-size /usr/share/jenkins/ref/plugins/*.jpi | sort -rh | head -25'
+
+- ### Total Size for All Plugins together before unpacking
+kubectl exec -n jenkins jenkins-0 -c jenkins -- du -sh --apparent-size /usr/share/jenkins/ref/plugins
+
+- ### File count per plugin (a better predictor of unpack time)
+kubectl exec -n jenkins jenkins-0 -c jenkins -- bash -c 'for f in /usr/share/jenkins/ref/plugins/*.jpi; do printf "%6d files  %6s KB  %s\n" "$(jar tf "$f" | grep -v "/$" | grep -v "^WEB-INF/classes/" | wc -l)" "$(( $(stat -c %s "$f") / 1024 ))" "$(basename "$f")"; done | sort -rn > /tmp/plugin-stats.txt; head -25 /tmp/plugin-stats.txt'
+
+- ### Total Count of files
+kubectl exec -n jenkins jenkins-0 -c jenkins -- awk '{f+=$1; k+=$3} END {print f " files, " k " KB total"}' /tmp/plugin-stats.txt
+
+- ### Number of Unpacked Files for all Plugins
+kubectl exec -n jenkins jenkins-0 -c jenkins -- bash -c 'for i in 1 2 3 4; do find /var/jenkins_home/plugins | wc -l; sleep 15; done'
+
+- ### Which plugins are still missing a directory
+kubectl exec -n jenkins jenkins-0 -c jenkins -- bash -c 'cd /var/jenkins_home/plugins; for f in *.jpi; do [ -d "${f%.jpi}" ] || echo "${f%.jpi}"; done | tee /dev/stderr | wc -l'
+
+- ### Which plugin is being unpacked right now
+kubectl exec -n jenkins jenkins-0 -c jenkins -- jcmd 7 Thread.print | grep -i 'inspecting plugin'
+
+- ### Number Completed Unpacked Plugins
+kubectl exec -n jenkins jenkins-0 -c jenkins -- bash -c 'ls -d /var/jenkins_home/plugins/*/.timestamp2 2>/dev/null | wc -l'

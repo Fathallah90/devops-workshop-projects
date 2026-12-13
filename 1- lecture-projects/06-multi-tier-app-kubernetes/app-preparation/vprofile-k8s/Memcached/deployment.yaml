@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memcached
+  namespace: vprofile
+  labels:
+    app: memcached
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: memcached
+
+  template:
+    metadata:
+      labels:
+        app: memcached
+
+    spec:
+      containers:
+        - name: memcached
+          image: memcached:1.6-alpine
+          imagePullPolicy: IfNotPresent
+
+          args:
+            - "-m"
+            - "128"
+            - "-c"
+            - "1024"
+            - "-t"
+            - "4"
+            - "-l"
+            - "0.0.0.0"
+
+          ports:
+            - name: memcached
+              containerPort: 11211
+              protocol: TCP
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+
+          startupProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 5
+            failureThreshold: 12
+
+          readinessProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 10
+            timeoutSeconds: 3
+
+          livenessProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 20
+            timeoutSeconds: 3

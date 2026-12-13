@@ -1,0 +1,159 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vprofile-app
+  namespace: vprofile
+  labels:
+    app: vprofile-app
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: vprofile-app
+
+  template:
+    metadata:
+      labels:
+        app: vprofile-app
+
+    spec:
+      initContainers:
+
+        # =====================================
+        # Init Container 1: Clone Git Repository
+        # =====================================
+        - name: git-clone
+          image: alpine/git:v2.47.2
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              echo "Cloning vProfile source..."
+              git clone \
+                --depth 1 \
+                --branch main \
+                https://github.com/OWNER/REPOSITORY.git \
+                /workspace/source
+
+              echo "Source downloaded successfully"
+
+          volumeMounts:
+            - name: build-workspace
+              mountPath: /workspace
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+        # =====================================
+        # Init Container 2: Maven Build
+        # =====================================
+        - name: maven-build
+          image: maven:3.9.6-eclipse-temurin-17
+          imagePullPolicy: IfNotPresent
+
+          workingDir: /workspace/source
+
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+
+              echo "Starting Maven build..."
+
+              mvn -B clean package
+
+              echo "Validating WAR artifact..."
+
+              test -s target/vprofile-v2.war
+
+              mkdir -p /workspace/webapps
+
+              cp target/vprofile-v2.war \
+                 /workspace/webapps/ROOT.war
+
+              echo "WAR generated successfully"
+
+              ls -lh /workspace/webapps/ROOT.war
+
+          volumeMounts:
+            - name: build-workspace
+              mountPath: /workspace
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+
+      # =====================================
+      # Main Application Container
+      # =====================================
+      containers:
+
+        - name: vprofile-app
+
+          image: vapp:latest
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          volumeMounts:
+            - name: build-workspace
+              mountPath: /usr/local/tomcat/webapps
+              subPath: webapps
+              readOnly: true
+
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+
+      # =====================================
+      # Shared Build Workspace
+      # =====================================
+      volumes:
+        - name: build-workspace
+          emptyDir:
+            sizeLimit: 5Gi

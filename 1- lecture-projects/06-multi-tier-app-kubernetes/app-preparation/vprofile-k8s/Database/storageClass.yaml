@@ -1,0 +1,30 @@
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: vprofile-nfs-retain
+
+provisioner: cluster.local/nfs-subdir-external-provisioner
+
+parameters:
+  archiveOnDelete: "false"
+  onDelete: "Delete"
+  pathPattern: "${.PVC.namespace}-${.PVC.name}"
+
+allowVolumeExpansion: true
+
+mountOptions:
+  - nfsvers=4.1
+  - hard
+  - async
+  - timeo=600
+  - nosharecache
+  - nconnect=4
+  - nofail
+  - retrans=2
+  - rsize=1048576
+  - wsize=1048576
+
+reclaimPolicy: Retain
+
+volumeBindingMode: Immediate

@@ -1,0 +1,88 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vprofile-app
+  namespace: vprofile
+  labels:
+    app: vprofile-app
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: vprofile-app
+
+  template:
+    metadata:
+      labels:
+        app: vprofile-app
+
+    spec:
+      containers:
+        - name: vprofile-app
+
+          image: docker.io/mofathallah/vapp:latest
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vprofile-secret
+                  key: db-password
+
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vprofile-secret
+                  key: rabbitmq-password
+
+          volumeMounts:
+            - name: app-config
+              mountPath: /etc/vprofile
+              readOnly: true
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+      volumes:
+        - name: app-config
+          configMap:
+            name: vprofile-config
+            items:
+              - key: application.properties
+                path: application.properties
